@@ -131,7 +131,7 @@ function apply_product_defaults() {
     if [[ "$DXP_EDITION" == "cohesivo" ]]; then
         PHP_VERSION="8.5"
         NODE_VERSION="24"
-        DATABASE_VERSION="11.4"
+        DATABASE_VERSION="12.3"
     fi
 }
 
@@ -272,7 +272,13 @@ function configure_database() {
 }
 
 function configure_mariadb_version() {
-    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?(5|6)\.0\. ]]; then
+    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?6\.0\. ]]; then
+        choose_delimited "`(faint "[Environment]")` `(bold "Select MariaDB version")`" "$DATABASE_VERSION" "12.3 LTS (recommended):12.3" "11.8:11.8"
+        DATABASE_VERSION="$SELECT"
+        return
+    fi
+
+    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?5\.0\. ]]; then
         DATABASE_VERSION="11.4"
         return
     fi
@@ -282,6 +288,12 @@ function configure_mariadb_version() {
 }
 
 function configure_mysql_version() {
+    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?6\.0\. ]]; then
+        choose_delimited "`(faint "[Environment]")` `(bold "Select Mysql version")`" "$DATABASE_VERSION" "8.4 (recommended):8.4" "9.7:9.7"
+        DATABASE_VERSION="$SELECT"
+        return
+    fi
+
     if [[ "$PRODUCT_VERSION" =~ ^(~|v)?5\.0\. ]]; then
         DATABASE_VERSION="8.4"
         return
@@ -292,6 +304,12 @@ function configure_mysql_version() {
 }
 
 function configure_postgres_version() {
+    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?6\.0\. ]]; then
+        choose_delimited "`(faint "[Environment]")` `(bold "Select PostgreSQL version")`" "$DATABASE_VERSION" "16 (recommended):16" "17:17" "18:18"
+        DATABASE_VERSION="$SELECT"
+        return
+    fi
+
     choose_delimited "`(faint "[Environment]")` `(bold "Select PostgreSQL version")`" "$DATABASE_VERSION" "16 (recommended):16" "15:15" "14:14" "13:13" "12:12" "11:11" "10:10"
     DATABASE_VERSION="$SELECT"
 }
@@ -302,13 +320,8 @@ function configure_app_cache() {
 }
 
 function configure_search_engine() {
-    if [[ "$DXP_EDITION" == "oss" ]]; then
-        choose_delimited "`(faint "[Services]")` `(bold "Select search engine")`" "$SEARCH_ENGINE" "Legacy:legacy" "Solr (recommended):solr"
-    elif [[ "$PRODUCT_VERSION" =~ ^(~|v)?(4\.6|5\.|6\.) ]]; then
-        choose_delimited "`(faint "[Services]")` `(bold "Select search engine")`" "$SEARCH_ENGINE" "Legacy:legacy" "Elasticsearch 7:elasticsearch" "Elasticsearch 8:elasticsearch8" "Solr:solr"
-    else
-        choose_delimited "`(faint "[Services]")` `(bold "Select search engine")`" "$SEARCH_ENGINE" "Legacy:legacy" "Elasticsearch (recommended):elasticsearch" "Solr:solr"
-    fi
+    mapfile -t _search_opts < <(search_options_for "$DXP_EDITION" "$PRODUCT_VERSION")
+    choose_delimited "`(faint "[Services]")` `(bold "Select search engine")`" "$SEARCH_ENGINE" "${_search_opts[@]}"
     SEARCH_ENGINE="$SELECT"
 }
 
@@ -317,8 +330,8 @@ function configure_sample_data() {
         return
     fi
 
-    # skip for 5.0 tagged releases
-    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?5\.0\. && ! "$PRODUCT_VERSION" =~ .*"-dev" ]]; then
+    # skip for 5.0/6.0 tagged releases
+    if sample_data_skipped_for "$PRODUCT_VERSION"; then
         return
     fi
 

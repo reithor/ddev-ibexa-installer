@@ -72,3 +72,39 @@ call() { run bash -c "source '${UTILS}'; $*"; }
   call 'cloud_config_for "~4.6.0"'
   assert_output "platformsh"
 }
+
+@test "search engine: 6.0 drops Elasticsearch 7, keeps 8" {
+  call 'search_options_for experience "~6.0.0"'
+  assert_success
+  assert_output --partial "Elasticsearch 8:elasticsearch8"
+  assert_output --partial "Solr:solr"
+  refute_output --partial "Elasticsearch 7"
+}
+
+@test "search engine: 4.6/5.0 still offer Elasticsearch 7 and 8" {
+  call 'search_options_for experience "~5.0.0"'
+  assert_success
+  assert_output --partial "Elasticsearch 7:elasticsearch"
+  assert_output --partial "Elasticsearch 8:elasticsearch8"
+}
+
+@test "search engine: OSS offers only Legacy and Solr" {
+  call 'search_options_for oss "~5.0.0"'
+  assert_success
+  assert_output --partial "Legacy:legacy"
+  assert_output --partial "Solr"
+  refute_output --partial "Elasticsearch"
+}
+
+@test "sample data: skipped for 5.0/6.0 tagged releases, offered for dev" {
+  call 'if sample_data_skipped_for "~6.0.0"; then echo skip; else echo keep; fi'
+  assert_output "skip"
+  call 'if sample_data_skipped_for "6.0.1"; then echo skip; else echo keep; fi'
+  assert_output "skip"
+  call 'if sample_data_skipped_for "~6.0.x-dev"; then echo skip; else echo keep; fi'
+  assert_output "keep"
+  call 'if sample_data_skipped_for "~5.0.0"; then echo skip; else echo keep; fi'
+  assert_output "skip"
+  call 'if sample_data_skipped_for "~4.6.0"; then echo skip; else echo keep; fi'
+  assert_output "keep"
+}

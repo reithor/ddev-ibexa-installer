@@ -111,6 +111,35 @@ function cloud_config_for() {
     fi
 }
 
+# search_options_for <edition> <version> -> "label:value" search-engine entries.
+# 6.0 (Cohesivo) drops Elasticsearch 7 (keeps 8); OSS offers Legacy + Solr only.
+function search_options_for() {
+    local edition="$1" version="$2"
+    if [[ "$edition" == "oss" ]]; then
+        echo "Legacy:legacy"
+        echo "Solr (recommended):solr"
+    elif [[ "$version" =~ ^(~|v)?6\. ]]; then
+        echo "Legacy:legacy"
+        echo "Elasticsearch 8:elasticsearch8"
+        echo "Solr:solr"
+    elif [[ "$version" =~ ^(~|v)?(4\.6|5\.) ]]; then
+        echo "Legacy:legacy"
+        echo "Elasticsearch 7:elasticsearch"
+        echo "Elasticsearch 8:elasticsearch8"
+        echo "Solr:solr"
+    else
+        echo "Legacy:legacy"
+        echo "Elasticsearch (recommended):elasticsearch"
+        echo "Solr:solr"
+    fi
+}
+
+# sample_data_skipped_for <version> -> success when sample data must NOT be
+# offered: 5.0/6.0 tagged (non-dev) releases.
+function sample_data_skipped_for() {
+    [[ "$1" =~ ^(~|v)?(5|6)\.0\. && ! "$1" =~ .*"-dev" ]]
+}
+
 # Usage: ddev_version_at_least v1.25.5
 function ddev_version_at_least() {
     local required="${1#v}" current="${DDEV_VERSION#v}"
