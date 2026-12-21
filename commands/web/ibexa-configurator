@@ -350,11 +350,7 @@ function configure_cloud() {
         return
     fi
 
-    if [[ "$PRODUCT_VERSION" =~ ^~5\.0\. || "$PRODUCT_VERSION" =~ ^(v)?5\.0\.([x6-9]|[1-9][0-9]+) ]]; then
-        CLOUD_CONFIG="upsun"
-    else
-        CLOUD_CONFIG="platformsh"
-    fi
+    CLOUD_CONFIG="$(cloud_config_for "$PRODUCT_VERSION")"
 
     choose_delimited "`(faint "[Extras]")` `(bold "Install Ibexa Cloud configuration?")`" "$INSTALL_CLOUD_CONFIG" "Yes:true" "No:false"
     INSTALL_CLOUD_CONFIG="$SELECT"

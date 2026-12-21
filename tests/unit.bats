@@ -54,3 +54,21 @@ call() { run bash -c "source '${UTILS}'; $*"; }
   call 'product_label_for commerce'
   assert_output "Ibexa DXP Commerce"
 }
+
+@test "cloud config: 6.0 (Cohesivo) uses upsun" {
+  call 'cloud_config_for "~6.0.0"'
+  assert_output "upsun"
+  call 'cloud_config_for "~6.0.x-dev"'
+  assert_output "upsun"
+  call 'cloud_config_for "6.0.1"'
+  assert_output "upsun"
+}
+
+@test "cloud config: existing 5.0/4.6 behaviour preserved" {
+  call 'cloud_config_for "~5.0.0"'
+  assert_output "upsun"
+  call 'cloud_config_for "5.0.6"'
+  assert_output "upsun"
+  call 'cloud_config_for "~4.6.0"'
+  assert_output "platformsh"
+}

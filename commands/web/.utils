@@ -101,6 +101,16 @@ function release_options_for() {
     fi
 }
 
+# cloud_config_for <version> -> Ibexa Cloud target: "upsun" or "platformsh".
+# Upsun for Cohesivo 6.0, for 5.0 LTS/dev and tagged 5.0.6+; platformsh otherwise.
+function cloud_config_for() {
+    if [[ "$1" =~ ^~5\.0\. || "$1" =~ ^(v)?5\.0\.([x6-9]|[1-9][0-9]+) || "$1" =~ ^(~|v)?6\.0\. ]]; then
+        echo "upsun"
+    else
+        echo "platformsh"
+    fi
+}
+
 # Usage: ddev_version_at_least v1.25.5
 function ddev_version_at_least() {
     local required="${1#v}" current="${DDEV_VERSION#v}"
