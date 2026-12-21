@@ -11,7 +11,7 @@ source .ddev/commands/web/.utils
 # Default settings
 #
 
-IBEXA_DXP_PRODUCTS=("oss" "headless" "experience" "commerce")
+IBEXA_DXP_PRODUCTS=("cohesivo" "oss" "headless" "experience" "commerce")
 
 [[ -z "$PHP_VERSION" ]] && PHP_VERSION="8.3"
 [[ -z "$DATABASE" ]] && DATABASE="mariadb"
@@ -25,6 +25,7 @@ IBEXA_DXP_PRODUCTS=("oss" "headless" "experience" "commerce")
 [[ -z "$INSTALL_PROFILER" ]] && INSTALL_PROFILER=true
 [[ -z "$APP_ENV" ]] && APP_ENV="dev"
 [[ -z "$INSTALL_CLOUD_CONFIG" ]] && INSTALL_CLOUD_CONFIG=false
+[[ -z "$INSTALL_COMMERCE" ]] && INSTALL_COMMERCE=false
 [[ -z "$CLOUD_CONFIG" ]] && CLOUD_CONFIG="upsun"
 [[ -z "$PLATFORM_APP" ]] && PLATFORM_APP=false
 
@@ -54,7 +55,7 @@ function detect_installation() {
 function detect_version() {
     if [[ "$DXP_EDITION" != "website" && -f composer.lock ]]; then
         MIN_STABILITY="`(jq -r '."minimum-stability"' composer.lock)`"
-        PRODUCT_VERSION="`(jq -r '.packages[] | select(.name == "ibexa/oss") | .version' composer.lock | sed 's/^v//')`"
+        PRODUCT_VERSION="`(jq -r '.packages[] | select(.name == "ibexa/oss" or .name == "ibexa/cohesivo") | .version' composer.lock | head -n1 | sed 's/^v//')`"
     elif [[ -f composer.json ]]; then
         MIN_STABILITY="`(jq -r '."minimum-stability"' composer.json)`"
         PRODUCT_VERSION="`(jq -r '.extra."branch-alias"."dev-main"' composer.json)`"
@@ -68,6 +69,20 @@ function detect_version() {
 function detect_product() {
     if [[ ! "$REQUIRE" == "NONE" ]]; then
         PRODUCT_TYPE="Ibexa DXP Experience"
+        return
+    fi
+
+    # Cohesivo (6.0): single skeleton + optional commerce SDK.
+    # Detected before the per-edition logic so the generic name-stripping below
+    # does not mangle "ibexa/cohesivo" / "ibexa/cohesivo-commerce-sdk".
+    if [[ "$(jq -r '.name' composer.json)" == "ibexa/cohesivo-skeleton" ]] \
+       || [[ "$(jq -r '.require["ibexa/cohesivo"] // empty' composer.json)" != "" ]]; then
+        DXP_EDITION=cohesivo
+        PRODUCT_TYPE="Cohesivo"
+        if [[ "$(jq -r '.require["ibexa/cohesivo-commerce-sdk"] // empty' composer.json)" != "" ]]; then
+            INSTALL_COMMERCE=true
+            PRODUCT_TYPE="Cohesivo Commerce"
+        fi
         return
     fi
 
@@ -108,15 +123,29 @@ function detect_branch() {
     fi
 }
 
+# Set the recommended-preview defaults implied by the chosen product, so that
+# accepting the recommended configuration (without customizing) is valid.
+# Cohesivo => 6.0 (PHP 8.5, Node 24, MariaDB 11.4); legacy keeps 5.0 defaults.
+function apply_product_defaults() {
+    PRODUCT_VERSION="$(default_version_for "$DXP_EDITION")"
+    if [[ "$DXP_EDITION" == "cohesivo" ]]; then
+        PHP_VERSION="8.5"
+        NODE_VERSION="24"
+        DATABASE_VERSION="11.4"
+    fi
+}
+
 function configure_product() {
     if [[ "$REQUIRE" == "NONE" ]]; then
       return
     fi
 
     if [[ "$DXP_EDITION" == "website" ]]; then
-        choose "`(faint "[Product]")` `(bold "Select Ibexa product")`" "Ibexa OSS" "Ibexa DXP Headless" "Ibexa DXP Experience" "Ibexa DXP Commerce"
-        PRODUCT_TYPE="$SELECT"
+        choose "`(faint "[Product]")` `(bold "Select Ibexa product")`" "Cohesivo" "Ibexa DXP Commerce" "Ibexa OSS" "Ibexa DXP Experience" "Ibexa DXP Headless"
         case "$SELECT" in
+            "Cohesivo")
+                DXP_EDITION=cohesivo
+                ;;
             "Ibexa DXP Commerce")
                 DXP_EDITION=commerce
                 ;;
@@ -130,6 +159,8 @@ function configure_product() {
                 DXP_EDITION=oss
                 ;;
         esac
+        PRODUCT_TYPE="$(product_label_for "$DXP_EDITION")"
+        apply_product_defaults
     fi
 
     if [[ "$PRODUCT_VERSION" == "5.0" ]]; then
@@ -144,13 +175,34 @@ function configure_release() {
         return
     fi
 
-    choose_delimited "`(faint "[Release]")` `(bold "Select Release")`" "$PRODUCT_VERSION" "6.0.x dev:~6.0.x-dev" "5.0 LTS:~5.0.0" "5.0.x dev:~5.0.x-dev" "5.0.x release:5.0.x release" "4.6 LTS:~4.6.0" "4.6.x dev:~4.6.x-dev" "4.6.x release:4.6.x release"
+    mapfile -t _release_opts < <(release_options_for "$DXP_EDITION")
+    choose_delimited "`(faint "[Release]")` `(bold "Select Release")`" "$PRODUCT_VERSION" "${_release_opts[@]}"
     if [[ "$SELECT" =~ .*"x release" ]]; then
         PRODUCT_VERSION=$SELECT
         PRODUCT_VERSION="${SELECT/x release/}"
         PRODUCT_VERSION=$(gum input --value=$PRODUCT_VERSION --prompt="Please provide minor release >  ")
     else
         PRODUCT_VERSION="$SELECT"
+    fi
+}
+
+# Cohesivo 6.0: Commerce ships as the optional ibexa/cohesivo-commerce-sdk add-on.
+function configure_commerce() {
+    if [[ "$REQUIRE" == "NONE" ]]; then
+        return
+    fi
+
+    if [[ "$DXP_EDITION" != "cohesivo" ]]; then
+        INSTALL_COMMERCE=false
+        return
+    fi
+
+    choose_delimited "`(faint "[Extras]")` `(bold "Add Ibexa Commerce?")`" "$INSTALL_COMMERCE" "No:false" "Yes:true"
+    INSTALL_COMMERCE="$SELECT"
+    if [[ "$INSTALL_COMMERCE" == true ]]; then
+        PRODUCT_TYPE="Cohesivo Commerce"
+    else
+        PRODUCT_TYPE="Cohesivo"
     fi
 }
 
@@ -220,8 +272,8 @@ function configure_database() {
 }
 
 function configure_mariadb_version() {
-    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?5\.0\. ]]; then
-        DATABASE_VERSION="10.11"
+    if [[ "$PRODUCT_VERSION" =~ ^(~|v)?(5|6)\.0\. ]]; then
+        DATABASE_VERSION="11.4"
         return
     fi
 
@@ -360,6 +412,7 @@ function print_selected_settings() {
 
 function select_configuration() {
     configure_release
+    configure_commerce
     configure_php
     configure_node
     configure_http_server
@@ -398,6 +451,7 @@ function save_settings_file() {
         declare -p APP_ENV
         declare -p HTTP_SERVER
         declare -p INSTALL_CLOUD_CONFIG
+        declare -p INSTALL_COMMERCE
         declare -p CLOUD_CONFIG
         if [[ "$VERBOSE_INSTALL" == true ]]; then
             declare -p VERBOSE_INSTALL
