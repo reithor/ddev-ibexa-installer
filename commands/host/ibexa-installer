@@ -125,7 +125,10 @@ elif [[ "$DXP_EDITION" == "cohesivo" ]]; then
         ddev composer config repositories.ibexa composer https://updates.ibexa.co
         check_ibexa_repository_access ibexa/cohesivo-commerce-sdk
         trap 'dependency_resolution_error' ERR
-        execute_with_spinner "Composer require ibexa/cohesivo-commerce-sdk:${PRODUCT_VERSION}" composer require ibexa/cohesivo-commerce-sdk:$PRODUCT_VERSION --update-with-all-dependencies --no-scripts --no-interaction
+        # Scripts are left ON (as in the official 6.0 doc) so the SDK's Flex
+        # recipe (bundle registration, routes/config) is applied at require time;
+        # the cohesivo branch has no later recipes:install/composer install to do it.
+        execute_with_spinner "Composer require ibexa/cohesivo-commerce-sdk:${PRODUCT_VERSION}" composer require ibexa/cohesivo-commerce-sdk:$PRODUCT_VERSION --update-with-all-dependencies --no-interaction
         trap 'error_handler' ERR
         echo "✅ Package `(bold ibexa/cohesivo-commerce-sdk)` installed successfully"
     fi
