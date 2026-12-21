@@ -56,6 +56,51 @@ function choose_delimited() {
     SELECT=$(gum choose --header "$HEADER" --selected "$SELECTED" --label-delimiter ":" -- "$@")
 }
 
+#
+# Product / release mapping (pure helpers, unit-tested in tests/unit.bats)
+# ---
+# Ibexa DXP 6.0 ships as the single "Cohesivo" skeleton; 4.6/5.0 keep the
+# per-edition skeletons. These map a product edition to its display label,
+# its default release and the releases it may be installed from.
+#
+
+# product_label_for <edition> -> human-readable product name
+function product_label_for() {
+    case "$1" in
+        cohesivo)   echo "Cohesivo" ;;
+        oss)        echo "Ibexa OSS" ;;
+        headless)   echo "Ibexa DXP Headless" ;;
+        experience) echo "Ibexa DXP Experience" ;;
+        commerce)   echo "Ibexa DXP Commerce" ;;
+        *)          echo "$1" ;;
+    esac
+}
+
+# default_version_for <edition> -> default PRODUCT_VERSION for the recommended preview
+function default_version_for() {
+    case "$1" in
+        cohesivo) echo "~6.0.0" ;;
+        *)        echo "5.0" ;;
+    esac
+}
+
+# release_options_for <edition> -> "label:value" entries, one per line.
+# Cohesivo offers 6.0 only; legacy editions offer 4.6/5.0 only (no 6.x).
+function release_options_for() {
+    if [[ "$1" == "cohesivo" ]]; then
+        echo "6.0 LTS:~6.0.0"
+        echo "6.0.x dev:~6.0.x-dev"
+        echo "6.0.x release:6.0.x release"
+    else
+        echo "5.0 LTS:~5.0.0"
+        echo "5.0.x dev:~5.0.x-dev"
+        echo "5.0.x release:5.0.x release"
+        echo "4.6 LTS:~4.6.0"
+        echo "4.6.x dev:~4.6.x-dev"
+        echo "4.6.x release:4.6.x release"
+    fi
+}
+
 # Usage: ddev_version_at_least v1.25.5
 function ddev_version_at_least() {
     local required="${1#v}" current="${DDEV_VERSION#v}"
