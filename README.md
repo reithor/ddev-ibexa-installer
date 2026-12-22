@@ -15,8 +15,8 @@ https://github.com/user-attachments/assets/ff9447a4-ed33-4cb1-a524-e0c79c5acb9d
 DDEV Ibexa DXP Installer is an interactive installation tool to install Ibexa DXP.
 During install you can change the following parameters for the new project:
 
-- Choose DXP release: 5.0 Latest, 5.0.x dev, fixed 5.0.x release, 4.6 Latest, 4.6.x dev, fixed 4.6.x release
-- PHP: 8.4, 8.3, 8.2, 8.1
+- Choose DXP release: 6.0 LTS, 6.0.x dev, fixed 6.0.x release, 5.0 LTS, 5.0.x dev, fixed 5.0.x release, 4.6 LTS, 4.6.x dev, fixed 4.6.x release
+- PHP: 8.6 (6.0, experimental), 8.5, 8.4, 8.3, 8.2, 8.1
 - Node version
 - HTTP Servers: nginx-fpm, _apache-fpm(*)_
 - HTTP Cache: Varnish, Symfony's built-in HTTP cache
@@ -27,12 +27,18 @@ During install you can change the following parameters for the new project:
 
 _(*): barely tested (!)_
 
+> **Ibexa DXP 6.0 is "Cohesivo".** For 6.0 the installer uses the single
+> `ibexa/cohesivo-skeleton` package (PHP 8.5+, Node 24) instead of the
+> per-edition skeletons, and offers to add Ibexa Commerce via the optional
+> `ibexa/cohesivo-commerce-sdk`. Selecting a legacy edition (OSS, Headless,
+> Experience, Commerce) installs Ibexa DXP 4.6 or 5.0 as before.
+
 ## Additional Features
 
 - Install Symfony Profiler
 - Configure app environment: prod or dev
 - Install Ibexa Cloud configuration
-- Prompt for product edition
+- Prompt for product edition (Cohesivo for 6.0; OSS/Headless/Experience/Commerce for 4.6/5.0)
 - Install sample data using ibexa/test-fixtures (Access is restricted)
 
 ## Requirements
@@ -116,7 +122,7 @@ ddev ibexa-installer
 
 ## PHP 8.6 (experimental)
 
-PHP 8.6 is offered for Ibexa DXP 6.0 only and requires DDEV >= v1.25.5. When selected:
+PHP 8.6 is offered for Ibexa DXP 6.0 (Cohesivo) only and requires DDEV >= v1.25.5. When selected:
 
 - Verbose install is enabled: all command output is shown and also written to `.ddev/.ibexa-installer.log` (as with any install using `VERBOSE_INSTALL=true`).
 - `COMPOSER_IGNORE_PLATFORM_REQ=php+` is set in `.ddev/config.php.yaml`, so packages that do not declare PHP 8.6 support yet can still be installed. These packages are listed as a warning after install, and the PHP lines of `composer check-platform-reqs --lock` are written to the log.
