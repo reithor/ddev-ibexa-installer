@@ -18,6 +18,8 @@ IBEXA_DXP_PRODUCTS=("cohesivo" "oss" "headless" "experience" "commerce")
 [[ -z "$DATABASE_VERSION" ]] && DATABASE_VERSION="10.11"
 [[ -z "$NODE_VERSION" ]] && NODE_VERSION="24"
 [[ -z "$HTTP_CACHE" ]] && HTTP_CACHE="symfony"
+[[ -z "$VARNISH_VERSION" ]] && VARNISH_VERSION="7.1"
+[[ -z "$VARNISH_VCL" ]] && VARNISH_VCL="varnish7.vcl"
 [[ -z "$HTTP_SERVER" ]] && HTTP_SERVER="nginx-fpm"
 [[ -z "$APP_CACHE" ]] && APP_CACHE="filesystem"
 [[ -z "$SEARCH_ENGINE" ]] && SEARCH_ENGINE="legacy"
@@ -248,9 +250,26 @@ function configure_http_server() {
     HTTP_SERVER="$SELECT"
 }
 
+# HTTP cache is a single prompt: Symfony, or a specific Varnish version. For
+# Cohesivo 6.0 that is Varnish 8.0 (default) or 9; legacy 4.6/5.0 offer Varnish
+# 7.1. The chosen version picks the VCL ibexa-setup downloads (varnish_vcl_for).
 function configure_http_cache() {
-    choose_delimited "`(faint "[Services]")` `(bold "Select HTTP cache")`" "$HTTP_CACHE" "Symfony:symfony" "Varnish:varnish"
-    HTTP_CACHE="$SELECT"
+    local current="$HTTP_CACHE"
+    [[ "$HTTP_CACHE" == "varnish" ]] && current="varnish-$VARNISH_VERSION"
+
+    mapfile -t _http_cache_opts < <(http_cache_options_for "$DXP_EDITION")
+    choose_delimited "`(faint "[Services]")` `(bold "Select HTTP cache")`" "$current" "${_http_cache_opts[@]}"
+
+    case "$SELECT" in
+        varnish-*)
+            HTTP_CACHE="varnish"
+            VARNISH_VERSION="${SELECT#varnish-}"
+            VARNISH_VCL="$(varnish_vcl_for "$VARNISH_VERSION")"
+            ;;
+        *)
+            HTTP_CACHE="symfony"
+            ;;
+    esac
 }
 
 function configure_database() {
@@ -393,9 +412,12 @@ function print_selected_settings() {
         "`(faint "Version:")` `(bold "$PRODUCT_VERSION")`" \
         "")
 
+    local http_cache_display="$HTTP_CACHE"
+    [[ "$HTTP_CACHE" == "varnish" ]] && http_cache_display="varnish ($VARNISH_VERSION)"
+
     TABLE_SERVICES=$(info_table --border-foreground "#F4B19B" "`(bold Services)`" \
         "" \
-        "`(faint "HTTP Cache:")` `(bold "$HTTP_CACHE")`" \
+        "`(faint "HTTP Cache:")` `(bold "$http_cache_display")`" \
         "`(faint "App Cache:")` `(bold "$APP_CACHE")`" \
         "`(faint "Search Engine:")` `(bold "$SEARCH_ENGINE")`")
 
@@ -453,6 +475,8 @@ function save_settings_file() {
         declare -p DATABASE
         declare -p DATABASE_VERSION
         declare -p HTTP_CACHE
+        declare -p VARNISH_VERSION
+        declare -p VARNISH_VCL
         declare -p APP_CACHE
         declare -p SEARCH_ENGINE
         declare -p INSTALL_SAMPLE_DATA

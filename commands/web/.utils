@@ -140,6 +140,40 @@ function sample_data_skipped_for() {
     [[ "$1" =~ ^(~|v)?(5|6)\.0\. && ! "$1" =~ .*"-dev" ]]
 }
 
+#
+# HTTP cache / Varnish VCL mapping (pure helpers, unit-tested in tests/unit.bats)
+# ---
+# Ibexa DXP 6.0 (Cohesivo) dropped the Varnish 7 VCL (ibexa/http-cache@6.0 ships
+# only varnish6.vcl and varnish9.vcl). varnish6.vcl uses `return (miss)` in
+# vcl_hit, which Varnish 8+ rejects (VCL compilation fails, container exits);
+# varnish9.vcl drops it and is the VCL for Varnish 8 and 9+ alike. Cohesivo
+# therefore offers Varnish 9 (default) or 8.0, both on varnish9.vcl; legacy
+# 4.6/5.0 keep Varnish 7.1 + varnish7.vcl. The HTTP-cache prompt carries the
+# image version ("varnish-<version>"); varnish_vcl_for() maps it to the VCL file
+# to download, so ibexa-setup stays dumb.
+#
+
+# http_cache_options_for <edition> -> "label:value" HTTP-cache entries. Varnish
+# values carry the image version ("varnish-9"); Cohesivo offers 9/8.0, legacy 7.1.
+function http_cache_options_for() {
+    echo "Symfony:symfony"
+    if [[ "$1" == "cohesivo" ]]; then
+        echo "Varnish 9 (recommended):varnish-9"
+        echo "Varnish 8.0:varnish-8.0"
+    else
+        echo "Varnish:varnish-7.1"
+    fi
+}
+
+# varnish_vcl_for <varnish_version> -> VCL filename to fetch from ibexa/http-cache.
+function varnish_vcl_for() {
+    case "$1" in
+        9|9.*) echo "varnish9.vcl" ;;
+        8|8.*) echo "varnish9.vcl" ;;
+        *)     echo "varnish7.vcl" ;;
+    esac
+}
+
 # Usage: ddev_version_at_least v1.25.5
 function ddev_version_at_least() {
     local required="${1#v}" current="${DDEV_VERSION#v}"

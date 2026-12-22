@@ -108,3 +108,35 @@ call() { run bash -c "source '${UTILS}'; $*"; }
   call 'if sample_data_skipped_for "~4.6.0"; then echo skip; else echo keep; fi'
   assert_output "keep"
 }
+
+@test "http cache options: Cohesivo offers Symfony + Varnish 9/8.0 in one prompt" {
+  call 'http_cache_options_for cohesivo'
+  assert_success
+  assert_output --partial "Symfony:symfony"
+  assert_output --partial "Varnish 9 (recommended):varnish-9"
+  assert_output --partial "Varnish 8.0:varnish-8.0"
+  # 6.0 LTS dropped; legacy 7.1 is not a Cohesivo option.
+  refute_output --partial "varnish-6"
+  refute_output --partial "7.1"
+}
+
+@test "http cache options: legacy offers Symfony + Varnish 7.1 only" {
+  call 'http_cache_options_for experience'
+  assert_success
+  assert_output --partial "Symfony:symfony"
+  assert_output --partial "Varnish:varnish-7.1"
+  refute_output --partial "varnish-8.0"
+  refute_output --partial "varnish-9"
+}
+
+@test "varnish VCL file maps from Varnish version" {
+  # Cohesivo 6.0: Varnish 9 and 8.0 both use varnish9.vcl (return(miss) removed,
+  # required from Varnish 8+; varnish6.vcl's vcl_hit return(miss) breaks on 8+).
+  call 'varnish_vcl_for 9'
+  assert_output "varnish9.vcl"
+  call 'varnish_vcl_for 8.0'
+  assert_output "varnish9.vcl"
+  # Legacy (4.6/5.0) keeps varnish7.vcl on the 7.1 image.
+  call 'varnish_vcl_for 7.1'
+  assert_output "varnish7.vcl"
+}
